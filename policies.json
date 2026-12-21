@@ -1,0 +1,83 @@
+{
+  "version_rule": "Orders placed before 2026-01-01 use policy v1.0; orders placed on or after 2026-01-01 use policy v2.0.",
+  "versions": {
+    "v1.0": {
+      "effective_from": "2000-01-01",
+      "effective_to": "2025-12-31",
+      "clauses": [
+        {
+          "clause_id": "POL-1.0-WINDOW",
+          "region": "ALL",
+          "channel": "ALL",
+          "title": "Standard 14-Day Return Window",
+          "text": "Items may be returned within 14 calendar days of the confirmed delivery date."
+        },
+        {
+          "clause_id": "POL-1.0-EXEMPT",
+          "region": "ALL",
+          "channel": "ALL",
+          "title": "Non-Returnable Categories",
+          "text": "Perishables and Personal Care items are final sale and ineligible for return unless damaged in transit."
+        },
+        {
+          "clause_id": "POL-1.0-EVIDENCE",
+          "region": "ALL",
+          "channel": "ALL",
+          "title": "Defect or Damage Evidence",
+          "text": "Claims involving damaged or defective items require photographic proof before refund approval."
+        }
+      ],
+      "return_window_days": 14,
+      "non_returnable_categories": ["Perishables", "Personal Care"],
+      "evidence_keywords": ["damaged", "broken", "defective", "cracked", "leaking"]
+    },
+    "v2.0": {
+      "effective_from": "2026-01-01",
+      "effective_to": "2099-12-31",
+      "clauses": [
+        {
+          "clause_id": "POL-2.0-WINDOW-WEB",
+          "region": "ALL",
+          "channel": "Web",
+          "title": "30-Day Web Return Window",
+          "text": "Orders purchased via Web may be returned within 30 calendar days of confirmed delivery."
+        },
+        {
+          "clause_id": "POL-2.0-WINDOW-APP",
+          "region": "ALL",
+          "channel": "Mobile App",
+          "title": "30-Day Mobile App Return Window",
+          "text": "Orders purchased via Mobile App may be returned within 30 calendar days of confirmed delivery."
+        },
+        {
+          "clause_id": "POL-2.0-WINDOW-MKT",
+          "region": "ALL",
+          "channel": "Marketplace",
+          "title": "15-Day Marketplace Return Window",
+          "text": "Orders purchased via third-party Marketplace channels must be returned within 15 calendar days of delivery."
+        },
+        {
+          "clause_id": "POL-2.0-EXEMPT",
+          "region": "ALL",
+          "channel": "ALL",
+          "title": "Final Sale & Digital Goods",
+          "text": "Digital Goods, Perishables, and Opened Software are non-returnable."
+        },
+        {
+          "clause_id": "POL-2.0-EVIDENCE",
+          "region": "ALL",
+          "channel": "ALL",
+          "title": "Photo Evidence Requirement",
+          "text": "Any return citing physical damage or defect requires clear photo evidence attached to the ticket."
+        }
+      ],
+      "channel_windows": {
+        "Web": 30,
+        "Mobile App": 30,
+        "Marketplace": 15
+      },
+      "non_returnable_categories": ["Digital Goods", "Perishables", "Opened Software"],
+      "evidence_keywords": ["damaged", "broken", "defective", "cracked", "scratched"]
+    }
+  }
+}

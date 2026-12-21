@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Returns & Refund Review Tool</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #1f2937; margin: 0; padding: 24px; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 20px; }
+    .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.9rem; }
+    input[type="text"], select, textarea { width: 100%; padding: 9px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.95rem; box-sizing: border-box; margin-bottom: 14px; }
+    button { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    button.approve { background: #059669; }
+    button.approve:hover { background: #047857; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+    .APPROVE_RETURN { background: #d1fae5; color: #065f46; }
+    .DENY_RETURN { background: #fee2e2; color: #991b1b; }
+    .MANUAL_REVIEW { background: #fef3c7; color: #92400e; }
+    .REQUEST_EVIDENCE { background: #dbeafe; color: #1e40af; }
+    .flash { padding: 12px; border-radius: 6px; margin-bottom: 16px; font-weight: 500; }
+    .flash.error { background: #fee2e2; color: #991b1b; }
+    .flash.success { background: #d1fae5; color: #065f46; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; }
+    .clause { background: #f9fafb; border-left: 3px solid #2563eb; padding: 8px 12px; margin-bottom: 8px; font-size: 0.88rem; }
+    .meta { font-size: 0.82rem; color: #6b7280; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Returns &amp; Refund Review Tool (Flask + SQLite + GenAI)</h1>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <div class="grid">
+    <!-- Left Column: Order Lookup & Customer Ticket -->
+    <div>
+      <div class="card">
+        <h2>1. Order &amp; Ticket Input</h2>
+        <form method="POST">
+          <input type="hidden" name="action" value="evaluate" />
+          <label for="order_id">Order ID</label>
+          <input type="text" id="order_id" name="order_id" value="{{ selected_order_id }}" placeholder="e.g., ORD-1001" required />
+
+          <label for="customer_message">Customer Message</label>
+          <textarea id="customer_message" name="customer_message" rows="4" required>{{ customer_message }}</textarea>
+
+          <button type="submit">Evaluate Return Request</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Sample Seed Orders (Click to Copy ID)</h3>
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Category</th><th>Channel</th><th>Delivery</th></tr>
+          </thead>
+          <tbody>
+            {% for o in orders %}
+            <tr>
+              <td><code>{{ o.order_id }}</code></td>
+              <td>{{ o.product_category }}</td>
+              <td>{{ o.purchase_channel }}</td>
+              <td>{{ o.delivery_date or 'MISSING' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right Column: Review Card -->
+    <div>
+      {% if review_card %}
+      <div class="card">
+        <h2>2. Review Card — {{ review_card.order.order_id }}</h2>
+        <p>
+          <strong>Rule Recommendation:</strong>
+          <span class="badge {{ review_card.rule_res.decision }}">{{ review_card.rule_res.decision }}</span>
+          <span class="meta">(Policy {{ review_card.rule_res.policy_version }} | Drafted by: {{ review_card.model_used }})</span>
+        </p>
+
+        <h4>Order Facts (from SQLite <code>get_order</code>)</h4>
+        <table>
+          <tr><th>Customer</th><td>{{ review_card.order.customer_name }}</td><th>Total</th><td>${{ "%.2f"|format(review_card.order.order_total) }}</td></tr>
+          <tr><th>Product</th><td>{{ review_card.order.product_name }}</td><th>Category</th><td>{{ review_card.order.product_category }}</td></tr>
+          <tr><th>Order Date</th><td>{{ review_card.order.order_date }}</td><th>Delivery Date</th><td>{{ review_card.order.delivery_date or 'UNKNOWN' }}</td></tr>
+          <tr><th>Channel</th><td>{{ review_card.order.purchase_channel }}</td><th>Days Elapsed</th><td>{{ review_card.rule_res.days_since_delivery if review_card.rule_res.days_since_delivery is not none else 'N/A' }} / {{ review_card.rule_res.allowed_window_days }}d</td></tr>
+        </table>
+
+        <h4>Rule Evaluation &amp; Cited Policy Clauses</h4>
+        <p class="meta">{{ review_card.rule_res.version_reason }}</p>
+        <ul>
+          {% for r in review_card.rule_res.reasons %}
+            <li>{{ r }}</li>
+          {% endfor %}
+        </ul>
+        {% for c in review_card.rule_res.cited_clauses %}
+          <div class="clause">
+            <strong>{{ c.clause_id }} — {{ c.title }}:</strong> {{ c.text }}
+          </div>
+        {% endfor %}
+
+        <h4>3. Approve / Edit &amp; Log Decision</h4>
+        <form method="POST">
+          <input type="hidden" name="action" value="save_decision" />
+          <input type="hidden" name="order_id" value="{{ review_card.order.order_id }}" />
+          <input type="hidden" name="customer_message" value="{{ customer_message }}" />
+          <input type="hidden" name="policy_version" value="{{ review_card.rule_res.policy_version }}" />
+          <input type="hidden" name="system_decision" value="{{ review_card.rule_res.decision }}" />
+
+          <label for="final_decision">Final Decision (Change to Override)</label>
+          <select id="final_decision" name="final_decision">
+            {% for opt in ["APPROVE_RETURN", "DENY_RETURN", "MANUAL_REVIEW", "REQUEST_EVIDENCE"] %}
+              <option value="{{ opt }}" {% if opt == review_card.rule_res.decision %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+
+          <label for="override_reason">Override Reason (Required only if changing recommendation)</label>
+          <input type="text" id="override_reason" name="override_reason" placeholder="e.g., One-time goodwill exception approved by supervisor" />
+
+          <label for="final_reply">Editable Customer Reply</label>
+          <textarea id="final_reply" name="final_reply" rows="7">{{ review_card.draft_reply }}</textarea>
+
+          <button type="submit" class="approve">Approve &amp; Save Audit Log</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="card">
+        <h2>2. Review Card</h2>
+        <p class="meta">Enter an Order ID and customer message on the left and click <strong>Evaluate Return Request</strong> to inspect order facts, policy citations, rule outcomes, and the grounded draft reply.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Audit Log Table -->
+  <div class="card">
+    <h3>Recent Reviewer Audit &amp; Override Logs</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th><th>Order</th><th>Policy</th><th>System</th><th>Final</th><th>Override?</th><th>Override Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rev in reviews %}
+        <tr>
+          <td>{{ rev.reviewed_at }}</td>
+          <td>{{ rev.order_id }}</td>
+          <td>{{ rev.policy_version }}</td>
+          <td>{{ rev.system_decision }}</td>
+          <td><strong>{{ rev.final_decision }}</strong></td>
+          <td>{{ "YES" if rev.is_override else "No" }}</td>
+          <td>{{ rev.override_reason or "-" }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">No reviews saved yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>
